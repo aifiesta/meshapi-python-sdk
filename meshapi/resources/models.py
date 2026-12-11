@@ -1,4 +1,4 @@
-"""Models resource — GET /v1/models[/search|/{model_id}].
+"""Models resource — GET /v1/models[/search|/{model_id}|/{model_id}/parameters].
 
 ``free()`` and ``paid()`` are kept as convenience wrappers over
 ``list(free=...)``. The backend's ``/v1/models/free`` and ``/v1/models/paid``
@@ -13,6 +13,14 @@ from urllib.parse import quote
 
 from .._http import AsyncHttpClient, SyncHttpClient
 from .._types import ModelInfo, ModelSearchParams, ModelsPage
+from .._types_model_parameters import ModelParameters
+
+
+def _model_path(model_id: str) -> str:
+    # Encode special chars but keep "/" — the backend route is
+    # /v1/models/{model_id:path}, so provider-prefixed ids like
+    # "openai/gpt-4o" stay a single path parameter.
+    return f"/v1/models/{quote(model_id, safe='/')}"
 
 
 class ModelsResource:
@@ -48,11 +56,24 @@ class ModelsResource:
         return ModelsPage.model_validate(data)
 
     def get(self, model_id: str) -> ModelInfo:
-        # Encode special chars but keep "/" — the backend route is
-        # /v1/models/{model_id:path}, so provider-prefixed ids like
-        # "openai/gpt-4o" stay a single path parameter.
-        data = self._http.get(f"/v1/models/{quote(model_id, safe='/')}")
+        data = self._http.get(_model_path(model_id))
         return ModelInfo.model_validate(data)
+
+    def parameters(self, model_id: str) -> ModelParameters:
+        """List every request parameter of a model.
+
+        Calls ``GET /v1/models/{model_id}/parameters``. Each parameter carries
+        its description, value schema, per-endpoint defaults, endpoint
+        spellings and a ``support`` verdict (``all``, ``some``, ``none`` or
+        ``unknown``) with the providers that support it.
+
+        Example::
+
+            params = client.models.parameters("openai/gpt-4o-mini")
+            print(params.supported())
+        """
+        data = self._http.get(f"{_model_path(model_id)}/parameters")
+        return ModelParameters.model_validate(data or {})
 
 
 class AsyncModelsResource:
@@ -88,6 +109,14 @@ class AsyncModelsResource:
         return ModelsPage.model_validate(data)
 
     async def get(self, model_id: str) -> ModelInfo:
-        # See sync get(): keep "/" for the {model_id:path} route.
-        data = await self._http.get(f"/v1/models/{quote(model_id, safe='/')}")
+        data = await self._http.get(_model_path(model_id))
         return ModelInfo.model_validate(data)
+
+    async def parameters(self, model_id: str) -> ModelParameters:
+        """List every request parameter of a model.
+
+        Async variant of :meth:`ModelsResource.parameters`; calls
+        ``GET /v1/models/{model_id}/parameters``.
+        """
+        data = await self._http.get(f"{_model_path(model_id)}/parameters")
+        return ModelParameters.model_validate(data or {})
