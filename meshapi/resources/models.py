@@ -1,4 +1,4 @@
-"""Models resource — GET /v1/models[/search|/{model_id}].
+"""Models resource — GET /v1/models[/search|/{model_id}|/{model_id}/parameters].
 
 ``free()`` and ``paid()`` are kept as convenience wrappers over
 ``list(free=...)``. The backend's ``/v1/models/free`` and ``/v1/models/paid``
@@ -8,11 +8,27 @@ names stay so callers don't have to change.
 
 from __future__ import annotations
 
-from typing import List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import quote
 
 from .._http import AsyncHttpClient, SyncHttpClient
 from .._types import ModelInfo, ModelSearchParams, ModelsPage
+
+
+def _model_path(model_id: str) -> str:
+    # Encode special chars but keep "/" — the backend route is
+    # /v1/models/{model_id:path}, so provider-prefixed ids like
+    # "openai/gpt-4o" stay a single path parameter.
+    return f"/v1/models/{quote(model_id, safe='/')}"
+
+
+def _search_query(
+    params: Optional[ModelSearchParams], parameter: Optional[str]
+) -> Optional[Dict[str, Any]]:
+    qs: Dict[str, Any] = (params or ModelSearchParams()).model_dump(exclude_none=True)
+    if parameter is not None:
+        qs["parameter"] = parameter
+    return qs or None
 
 
 class ModelsResource:
@@ -42,17 +58,39 @@ class ModelsResource:
     def paid(self) -> List[ModelInfo]:
         return self.list(free=False)
 
-    def search(self, params: Optional[ModelSearchParams] = None) -> ModelsPage:
-        qs = (params or ModelSearchParams()).model_dump(exclude_none=True)
-        data = self._http.get("/v1/models/search", params=qs or None)
+    def search(
+        self,
+        params: Optional[ModelSearchParams] = None,
+        *,
+        parameter: Optional[str] = None,
+    ) -> ModelsPage:
+        """Search the model catalog.
+
+        Args:
+            params: Search filters.
+            parameter: Only return models that accept this request parameter
+                (for example ``"tools"`` or ``"reasoning_effort"``). Sent as
+                ``?parameter=``.
+        """
+        data = self._http.get("/v1/models/search", params=_search_query(params, parameter))
         return ModelsPage.model_validate(data)
 
     def get(self, model_id: str) -> ModelInfo:
-        # Encode special chars but keep "/" — the backend route is
-        # /v1/models/{model_id:path}, so provider-prefixed ids like
-        # "openai/gpt-4o" stay a single path parameter.
-        data = self._http.get(f"/v1/models/{quote(model_id, safe='/')}")
+        data = self._http.get(_model_path(model_id))
         return ModelInfo.model_validate(data)
+
+    def parameters(self, model_id: str) -> Dict[str, Any]:
+        """List the request parameters a model supports.
+
+        Calls ``GET /v1/models/{model_id}/parameters`` and returns the JSON
+        body as a dict.
+
+        Example::
+
+            params = client.models.parameters("openai/gpt-4o-mini")
+        """
+        data = self._http.get(f"{_model_path(model_id)}/parameters")
+        return dict(data or {})
 
 
 class AsyncModelsResource:
@@ -82,12 +120,26 @@ class AsyncModelsResource:
     async def paid(self) -> List[ModelInfo]:
         return await self.list(free=False)
 
-    async def search(self, params: Optional[ModelSearchParams] = None) -> ModelsPage:
-        qs = (params or ModelSearchParams()).model_dump(exclude_none=True)
-        data = await self._http.get("/v1/models/search", params=qs or None)
+    async def search(
+        self,
+        params: Optional[ModelSearchParams] = None,
+        *,
+        parameter: Optional[str] = None,
+    ) -> ModelsPage:
+        """Search the model catalog. See :meth:`ModelsResource.search`."""
+        data = await self._http.get(
+            "/v1/models/search", params=_search_query(params, parameter)
+        )
         return ModelsPage.model_validate(data)
 
     async def get(self, model_id: str) -> ModelInfo:
-        # See sync get(): keep "/" for the {model_id:path} route.
-        data = await self._http.get(f"/v1/models/{quote(model_id, safe='/')}")
+        data = await self._http.get(_model_path(model_id))
         return ModelInfo.model_validate(data)
+
+    async def parameters(self, model_id: str) -> Dict[str, Any]:
+        """List the request parameters a model supports.
+
+        See :meth:`ModelsResource.parameters`.
+        """
+        data = await self._http.get(f"{_model_path(model_id)}/parameters")
+        return dict(data or {})
