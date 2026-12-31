@@ -31,8 +31,8 @@ env:
   MESHAPI_IMAGE_URL: "https://upload.wikimedia.org/wikipedia/commons/3/3f/Fronalpstock_big.jpg"
   # Feature models — inlined (non-secret). Video generation is intentionally
   # left unset (skips: too costly to run in CI). Strict mode is off.
-  MESHAPI_IMAGE_GEN_MODEL: "openai/gpt-image-1"
-  MESHAPI_IMAGE_EDIT_MODEL: "openai/gpt-image-1"
+  MESHAPI_IMAGE_GEN_MODEL: "openai/gpt-image-2.6-sunburst"
+  MESHAPI_IMAGE_EDIT_MODEL: "openai/gpt-image-2.6-sunburst"
   MESHAPI_AUDIO_OUT_MODEL: "openai/gpt-audio-mini"
   # Audio *input* (multimodal chat) needs a real recorded clip — a synthetic
   # tone is rejected as invalid audio. Audio round-trip is already covered by

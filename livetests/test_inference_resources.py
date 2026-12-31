@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
 
 from meshapi import (
     MeshAPI,
+    MeshAPIError,
     BatchRequestItem,
     ChatMessage,
     CompareParams,
@@ -18,7 +20,8 @@ from meshapi import (
 
 
 # Not all models support the Batch API; this one is known to have batching enabled.
-_BATCH_MODEL = "openai/gpt-5-nano"
+_BATCH_MODEL = "openai/gpt-4o-mini"
+_ALREADY_FINISHED = re.compile(r"Cannot cancel a batch with status '(completed|finalizing)'")
 
 
 def _batch_requests(tag: str) -> list[BatchRequestItem]:
@@ -130,8 +133,14 @@ def test_batches_lifecycle(client: MeshAPI, unique_tag: str) -> None:
     got_batch = client.batches.get(batch.id)
     assert got_batch.id == batch.id
 
-    cancelled = client.batches.cancel(batch.id)
-    assert cancelled.id == batch.id
+    try:
+        cancelled = client.batches.cancel(batch.id)
+    except MeshAPIError as exc:
+        # A two-line batch can finish before the cancel arrives.
+        if not _ALREADY_FINISHED.search(str(exc)):
+            raise
+    else:
+        assert cancelled.id == batch.id
 
 
 def test_images_generate(client: MeshAPI, image_gen_model: str | None) -> None:
