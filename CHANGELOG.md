@@ -4,6 +4,8 @@
 
 ### Added
 
+- Live tests use models that are still served, and the failure alert names the failed
+  tests. No change to the SDK itself.
 - `WebSearchParams.include_page_content` returns each result's extracted page text
   in the new `WebSearchResultItem.page_content`, so one call replaces
   search-then-fetch. `page_content_truncated` says when that text was cut at the

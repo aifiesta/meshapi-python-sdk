@@ -11,10 +11,18 @@ import pytest
 from config import get_env
 from meshapi import ImageEditParams, MeshAPI, MeshAPIError
 
-# 1x1 transparent PNG, used when MESHAPI_IMAGE_EDIT_INPUT is not provided.
-_PIXEL_PNG = (
+# Solid red 256x256 PNG, used when MESHAPI_IMAGE_EDIT_INPUT is not provided.
+_RED_PNG = (
     "data:image/png;base64,"
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    "iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACAElEQVR42u3TQQ0AAAgDsSmZfynI4o0GmlTBJZdp"
+    "4a1IgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHA"
+    "AGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAADKACBgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwA"
+    "BgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAEw"
+    "ABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAG"
+    "AAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADIABVMAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAw"
+    "ABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwAAYAA4AB"
+    "wABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAA"
+    "GAAMAAYAA4ABwABgADAAGAAMANcCAHAPPcJ02HMAAAAASUVORK5CYII="
 )
 
 
@@ -22,7 +30,7 @@ def test_image_edit_basic(client: MeshAPI) -> None:
     model = get_env("MESHAPI_IMAGE_EDIT_MODEL")
     if not model:
         pytest.skip("set MESHAPI_IMAGE_EDIT_MODEL to run the image-edit live test")
-    source = get_env("MESHAPI_IMAGE_EDIT_INPUT") or _PIXEL_PNG
+    source = get_env("MESHAPI_IMAGE_EDIT_INPUT") or _RED_PNG
 
     try:
         resp = client.images.edit(
@@ -34,11 +42,6 @@ def test_image_edit_basic(client: MeshAPI) -> None:
             )
         )
     except MeshAPIError as exc:
-        if exc.status == 400 and exc.error_code == "invalid_request":
-            # Upstream (provider) content/safety rejection of the synthetic test
-            # image — the request reached the provider, so the SDK path is
-            # validated. Skip rather than fail.
-            pytest.skip(f"provider rejected the test image: {exc}")
         if exc.status in (400, 501) and exc.error_code in (
             "model_capability_not_supported",
             "not_implemented",
